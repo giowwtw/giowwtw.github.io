@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="giowwtw.net — Sword Sandbox and Driving Sandbox">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23000%22/><path d=%22M32 8l6 8v28H26V16zM20 44h24v6H20z%22 fill=%22%23fff%22/></svg>">
+  <title>giowwtw.net</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #ffffff;
+      --dim: #a6a6a6;
+      --line: #343434;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      overflow-x: hidden;
+      background: #000;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #stars {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    main {
+      width: min(52rem, calc(100% - 2.5rem));
+      margin: 0 auto;
+      padding: 3.25rem 0 4rem;
+      text-align: center;
+      animation: rise .8s ease-out;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(3rem, 12vw, 5.25rem);
+      line-height: 1;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      text-shadow: 0 0 12px #fff, 0 0 36px #fff8;
+    }
+
+    #clock {
+      min-height: 1.5rem;
+      margin: 1rem 0;
+      color: var(--dim);
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: .5rem;
+      margin: 1rem 0;
+    }
+
+    nav a, nav button {
+      appearance: none;
+      border: 1px solid #fff;
+      border-radius: 8px;
+      background: #000;
+      color: #fff;
+      padding: .6rem 1rem;
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform .15s, background .15s, color .15s;
+    }
+
+    nav a:hover, nav button:hover {
+      background: #fff;
+      color: #000;
+      transform: translateY(-3px);
+    }
+
+    #best {
+      margin: .75rem 0;
+      color: #bbb;
+    }
+
+    #find {
+      width: 100%;
+      margin-bottom: 1rem;
+      border: 1px solid #666;
+      border-radius: 8px;
+      background: #000;
+      color: #fff;
+      padding: .8rem 1rem;
+      font: inherit;
+    }
+
+    .games {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .75rem;
+    }
+
+    .box {
+      display: block;
+      min-height: 11.5rem;
+      border: 2px solid #fff;
+      border-radius: 16px;
+      background: #000c;
+      color: #fff;
+      padding: 1.5rem 1.25rem;
+      font-size: clamp(1.35rem, 4vw, 2rem);
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform .15s, box-shadow .15s, background .15s, color .15s;
+      animation: glow 2.5s ease-in-out infinite;
+    }
+
+    .box small {
+      display: block;
+      max-width: 25rem;
+      margin: .55rem auto 0;
+      color: #aaa;
+      font-size: .9rem;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .box:hover, .box:focus-visible {
+      background: #fff;
+      color: #000;
+      transform: scale(1.03);
+      box-shadow: 0 0 28px #fff9;
+    }
+
+    .box:hover small, .box:focus-visible small { color: #333; }
+
+    .box::before {
+      content: "\2694\FE0E";
+      display: block;
+      height: 3.8rem;
+      font-size: 3.1rem;
+      line-height: 1;
+    }
+
+    .driving::before { content: "\25C6"; }
+
+    .off {
+      border-color: #444;
+      border-style: dashed;
+      color: #777;
+      animation: none;
+      cursor: default;
+    }
+
+    .off::before { content: "\25CB"; }
+
+    .off:hover, .off:focus {
+      background: #000c;
+      color: #777;
+      transform: none;
+      box-shadow: none;
+    }
+
+    h2 {
+      margin: 2rem 0 .75rem;
+      border-top: 1px solid #333;
+      padding-top: 1.5rem;
+      font-size: 1.1rem;
+    }
+
+    section p {
+      margin: 0;
+      color: #aaa;
+      line-height: 1.6;
+    }
+
+    #boot {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      margin: 0;
+      background: repeating-linear-gradient(#000 0 3px, #111 3px 4px);
+      color: #fff;
+      font: clamp(7px, 1.6vw, 18px)/1.35 Menlo, Consolas, monospace;
+      white-space: pre;
+      text-shadow: 0 0 6px #fff9;
+      padding: 1rem;
+      cursor: pointer;
+      transition: opacity .6s;
+    }
+
+    body.nohover .box:hover,
+    body.nohover .box:focus-visible {
+      transform: none;
+      box-shadow: none;
+    }
+
+    body.nohover nav a:hover,
+    body.nohover nav button:hover { transform: none; }
+
+    body.mousecursor, body.mousecursor a, body.mousecursor button, body.mousecursor .box {
+      cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><polygon points='1.5,1.5 1.5,16 5.5,12.2 8.4,18.6 10.6,17.6 7.8,11.4 13.5,11.4' fill='%23f2f2f2' stroke='%237a7a7a' stroke-width='1.2'/></svg>") 1 1, auto;
+    }
+
+    @keyframes glow { 50% { box-shadow: 0 0 32px #fff8; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(30px); } }
+
+    @media (max-width: 620px) {
+      main { width: min(100% - 1.25rem, 52rem); padding-top: 2rem; }
+      .games { grid-template-columns: 1fr; }
+      .box { min-height: 10.5rem; }
+      nav button, nav a { padding: .55rem .7rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      main, .box { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <pre id="boot" aria-label="Startup screen"></pre>
+  <canvas id="stars" aria-hidden="true"></canvas>
+
+  <main>
+    <h1>giowwtw.net</h1>
+    <p id="clock"></p>
+
+    <nav aria-label="Main menu">
+      <a href="sword-sandbox.html">▶ Play</a>
+      <a href="#how">How to play</a>
+      <a href="#new">What's new</a>
+      <button id="replay" type="button">Replay startup</button>
+      <button id="mute" type="button">Sound: on</button>
+      <button id="hover" type="button">Hover effects: on</button>
+      <button id="cursor" type="button">Cursor: arrow</button>
+    </nav>
+
+    <p id="best"></p>
+    <input id="find" type="search" placeholder="Search games" aria-label="Search games">
+
+    <div class="games">
+      <a class="box" href="sword-sandbox.html">
+        Sword Sandbox
+        <small>Pick a weapon and fight waves of enemies and bosses</small>
+      </a>
+      <a class="box driving" href="driving-sandbox.html">
+        Driving Sandbox
+        <small>Free drive around a city with traffic, drifting and checkpoint rings</small>
+      </a>
+      <div class="box off" aria-disabled="true">Game 3<small>Coming soon</small></div>
+      <div class="box off" aria-disabled="true">Game 4<small>Coming soon</small></div>
+    </div>
+
+    <section>
+      <h2 id="how">How to play Sword Sandbox</h2>
+      <p>Click Sword Sandbox, then start a fight from its menu. The controls are listed there. Driving Sandbox opens the same way; press Menu (M) to pause and reach the Main menu.</p>
+      <h2 id="new">What's new</h2>
+      <p>Driving Sandbox is now the second game on the site.<br>Sword Sandbox is the first game and has a computer startup screen.</p>
+    </section>
+  </main>
+
+  <script>
+    const boot = document.getElementById("boot");
+    const paths = [
+      "/Applications/SwordSandbox.app/Contents/MacOS/Arena",
+      "/Applications/SwordSandbox.app/Contents/Frameworks/Physics Helper",
+      "/Applications/SwordSandbox.app/Contents/Frameworks/Sound Helper",
+      "/System/Library/Frameworks/Metal.framework/ShaderCompiler",
+      "/System/Library/CoreServices/inputmanagerd"
+    ];
+    let bootTimer = null;
+    let bootRun = 0;
+
+    function runBoot() {
+      clearTimeout(bootTimer);
+      bootRun++;
+      boot.textContent = "";
+      boot.style.justifyContent = "flex-end";
+      boot.style.opacity = "1";
+      boot.style.pointerEvents = "auto";
+      boot.style.display = "flex";
+
+      const run = bootRun;
+      const lines = [
+        "Press any key or tap to skip",
+        "",
+        "SANDBOX BIOS v2.0",
+        "CPU ................. OK",
+        "Memory .............. 8192 MB OK",
+        "Graphics ............ OK",
+        "Sword storage ....... OK",
+        "",
+        "username@sandbox ~ % ps -ax",
+        "  PID TTY           TIME CMD"
+      ];
+      for (let i = 0, pid = 85001; i < 38; i++, pid += 37) {
+        const seconds = ((i * 731) % 5000) / 100;
+        lines.push(
+          String(pid).padEnd(5) + " " +
+          "??".padEnd(9) +
+          ((i * 7) % 12 + ":" + seconds.toFixed(2).padStart(5, "0")).padStart(9) +
+          " " + paths[(i * 5 + (i >> 3)) % paths.length]
+        );
+      }
+      lines.push(
+        "96201 ttys001    0:00.01 login -pf username",
+        "96202 ttys001    0:00.02 -zsh",
+        "",
+        "username@sandbox ~ % open SwordSandbox.app",
+        "Starting..."
+      );
+
+      let index = 0;
+      function next() {
+        if (run !== bootRun) return;
+        if (index >= lines.length) {
+          addBar();
+          return;
+        }
+        const line = document.createElement("div");
+        boot.appendChild(line);
+        line.textContent = lines[index++];
+        while (boot.children.length > 45) boot.removeChild(boot.firstElementChild);
+        bootTimer = setTimeout(next, index < 12 ? 220 : 38);
+      }
+
+      function addBar() {
+        boot.textContent = "";
+        boot.style.justifyContent = "flex-start";
+        let p = 0;
+        const line = document.createElement("div");
+        boot.appendChild(line);
+        function fill() {
+          if (run !== bootRun) return;
+          line.textContent = "Loading [" + "\u2588".repeat(p) + "\u2591".repeat(25 - p) + "] " + p * 4 + "%";
+          if (p++ < 25) bootTimer = setTimeout(fill, 70);
+          else bootTimer = setTimeout(endBoot, 450);
+        }
+        fill();
+      }
+
+      next();
+    }
+
+    function endBoot() {
+      bootTimer = null;
+      boot.style.opacity = "0";
+      boot.style.pointerEvents = "none";
+      setTimeout(() => {
+        boot.style.display = "none";
+      }, 600);
+      try { sessionStorage.setItem("booted5", "1"); } catch (e) {}
+    }
+
+    function skipBoot() { if (boot.style.display !== "none") endBoot(); }
+    boot.addEventListener("click", skipBoot);
+    window.addEventListener("keydown", skipBoot, { once: true });
+    document.getElementById("replay").addEventListener("click", e => {
+      e.currentTarget.blur();
+      boot.style.display = "flex";
+      runBoot();
+    });
+
+    if (location.hash === "#menu" || sessionStorage.getItem("booted5") === "1") {
+      boot.style.display = "none";
+    } else {
+      runBoot();
+    }
+
+    const tick = () => document.getElementById("clock").textContent = new Date().toLocaleString();
+    tick();
+    setInterval(tick, 1000);
+
+    let best = 0;
+    try { best = +localStorage.getItem("hsPC2best") || 0; } catch (e) {}
+    document.getElementById("best").textContent = best
+      ? "\u2605 Your best Sword Sandbox score: " + best
+      : "\u2605 No high score yet. Go set one!";
+
+    let soundOn = true;
+    let audio;
+    function beep(frequency, length) {
+      if (!soundOn) return;
+      try {
+        audio ||= new AudioContext();
+        audio.resume();
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = "square";
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(.04, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + length);
+        osc.connect(gain).connect(audio.destination);
+        osc.start();
+        osc.stop(audio.currentTime + length);
+      } catch (e) {}
+    }
+
+    document.querySelectorAll("a.box, nav a, nav button").forEach(el => {
+      el.addEventListener("pointerenter", () => beep(440, .06));
+      el.addEventListener("click", () => beep(880, .15));
+    });
+
+    document.getElementById("mute").onclick = e => {
+      soundOn = !soundOn;
+      e.currentTarget.textContent = "Sound: " + (soundOn ? "on" : "off");
+    };
+
+    const hoverButton = document.getElementById("hover");
+    let hoverOn = true;
+    try { hoverOn = localStorage.getItem("hoverFx") !== "off"; } catch (e) {}
+    function applyHover() {
+      document.body.classList.toggle("nohover", !hoverOn);
+      hoverButton.textContent = "Hover effects: " + (hoverOn ? "on" : "off");
+    }
+    hoverButton.onclick = () => {
+      hoverOn = !hoverOn;
+      try { localStorage.setItem("hoverFx", hoverOn ? "on" : "off"); } catch (e) {}
+      applyHover();
+    };
+    applyHover();
+
+    const cursorButton = document.getElementById("cursor");
+    let cursorOn = true;
+    try { cursorOn = localStorage.getItem("cursorFx") !== "off"; } catch (e) {}
+    function applyCursor() {
+      document.body.classList.toggle("mousecursor", cursorOn);
+      cursorButton.textContent = "Cursor: " + (cursorOn ? "arrow" : "default");
+    }
+    cursorButton.onclick = () => {
+      cursorOn = !cursorOn;
+      try { localStorage.setItem("cursorFx", cursorOn ? "on" : "off"); } catch (e) {}
+      applyCursor();
+    };
+    applyCursor();
+
+    document.getElementById("find").oninput = e => {
+      const term = e.target.value.toLowerCase();
+      document.querySelectorAll(".games .box").forEach(box => {
+        box.style.display = box.textContent.toLowerCase().includes(term) ? "" : "none";
+      });
+    };
+
+    const sky = document.getElementById("stars");
+    const ctx = sky.getContext("2d");
+    const stars = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: Math.random() * 2 + .5
+    }));
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function drawStars() {
+      if (sky.width !== innerWidth || sky.height !== innerHeight) {
+        sky.width = innerWidth;
+        sky.height = innerHeight;
+      }
+      ctx.clearRect(0, 0, sky.width, sky.height);
+      ctx.fillStyle = "#fff";
+      for (const star of stars) {
+        if (!reduceMotion) star.y = (star.y + star.size * .0004) % 1;
+        ctx.fillRect(star.x * sky.width, star.y * sky.height, star.size, star.size);
+      }
+      requestAnimationFrame(drawStars);
+    }
+    drawStars();
+  </script>
+</body>
+</html>
