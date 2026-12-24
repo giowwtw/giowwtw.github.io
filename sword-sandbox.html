@@ -2,20 +2,367 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090806">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23090806%22/><path d=%22M27 8l10 5v32H27zM19 43h26v6H19zM29 49h6v9h-6z%22 fill=%22%23f0d070%22/></svg>">
   <title>Sword Sandbox</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #090806; color: #f1e6c8; font-family: Georgia, serif; }
-    main { text-align: center; }
-    h1 { font-size: clamp(3rem, 10vw, 6rem); margin: 0 0 1rem; }
-    a { color: #d4a24a; }
+    :root { color-scheme: dark; --gold: #d4a24a; --paper: #f1e6c8; --dim: #a89b7f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; overflow: hidden; background: #090806; color: var(--paper); font: 15px/1.4 system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 5px #000; }
+    .panel { position: absolute; top: 18px; left: 18px; min-width: 205px; padding: 13px 16px; border: 1px solid #8a6a22; background: #090806d9; }
+    .panel.right { left: auto; right: 18px; text-align: right; }
+    .label { color: var(--dim); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+    .value { color: var(--gold); font-size: 20px; font-weight: 700; }
+    .bar { height: 8px; margin-top: 5px; background: #322719; }
+    .bar > i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg,#9d1c22,#e7a445); transition: width .15s; }
+    #menu-button { position: absolute; right: 18px; bottom: 18px; pointer-events: auto; }
+    .button, button { border: 1px solid var(--gold); border-radius: 3px; background: #15100a; color: var(--paper); padding: 10px 16px; font: inherit; cursor: pointer; }
+    button:hover, .button:hover { background: #493516; }
+    #overlay { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at center, #20180dcc, #050403f2); }
+    #overlay.hidden { display: none; }
+    .card { width: min(680px, 100%); padding: clamp(22px, 5vw, 44px); border: 1px solid #8a6a22; background: #0b0907f2; box-shadow: 0 0 50px #000; text-align: center; }
+    h1 { margin: 0; color: #f0d070; font: 900 clamp(2.5rem, 9vw, 5rem)/1 Georgia,serif; letter-spacing: .08em; text-shadow: 0 0 24px #d9b24a55; }
+    h2 { color: var(--gold); letter-spacing: .12em; text-transform: uppercase; }
+    p { color: #c7bda5; line-height: 1.6; }
+    .weapons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin: 22px 0; }
+    .weapon { min-height: 85px; padding: 10px 6px; border-color: #514026; }
+    .weapon.selected { border-color: #f0d070; box-shadow: inset 0 0 16px #d9b24a30; }
+    .weapon strong, .weapon small { display: block; }
+    .weapon small { margin-top: 5px; color: #a89b7f; font-size: 11px; }
+    #start { min-width: 190px; margin-top: 8px; background: #392b17; font-weight: 700; letter-spacing: .12em; }
+    #touch-controls { position: fixed; left: 16px; bottom: 18px; z-index: 2; display: none; gap: 10px; }
+    #touch-controls button { width: 56px; height: 56px; border-radius: 50%; touch-action: none; }
+    a { color: var(--gold); }
+    @media (max-width: 620px) {
+      .panel { top: 10px; left: 10px; min-width: 155px; padding: 9px 11px; }
+      .panel.right { right: 10px; }
+      #menu-button { right: 10px; bottom: 10px; }
+      #touch-controls { display: flex; left: 10px; bottom: 10px; }
+      #touch-controls .attack { width: 72px; height: 72px; align-self: center; }
+      .weapons { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Sword Sandbox</h1>
-    <p>The arena is ready for the next build.</p>
-    <a href="index.html">Return to menu</a>
-  </main>
+  <canvas id="game" aria-label="Sword fighting arena"></canvas>
+  <div id="hud" aria-live="polite">
+    <div class="panel"><div class="label">Health</div><div class="bar"><i id="health-bar"></i></div><div class="label" id="health-text">100 / 100</div></div>
+    <div class="panel right"><div class="label">Wave <span class="value" id="wave">1</span></div><div class="label">Score <span class="value" id="score">0</span></div><div class="label">Best <span class="value" id="best">0</span></div></div>
+    <button id="menu-button" class="button" type="button">Menu (M)</button>
+  </div>
+  <div id="touch-controls" aria-label="Touch controls">
+    <button data-key="w" aria-label="Move up">▲</button><button data-key="a" aria-label="Move left">◀</button>
+    <button data-key="s" aria-label="Move down">▼</button><button data-key="d" aria-label="Move right">▶</button>
+    <button class="attack" id="touch-attack" aria-label="Attack">⚔</button>
+  </div>
+  <div id="overlay">
+    <main class="card">
+      <p class="label">A tiny arena survival game</p>
+      <h1 id="title">Sword Sandbox</h1>
+      <p id="message">Choose your weapon, then survive increasingly dangerous waves.</p>
+      <div class="weapons" id="weapons">
+        <button class="weapon selected" data-weapon="sword"><strong>Longsword</strong><small>Balanced reach</small></button>
+        <button class="weapon" data-weapon="dagger"><strong>Daggers</strong><small>Fast strikes</small></button>
+        <button class="weapon" data-weapon="axe"><strong>War axe</strong><small>Heavy damage</small></button>
+        <button class="weapon" data-weapon="spear"><strong>Spear</strong><small>Long reach</small></button>
+      </div>
+      <p class="label">Move: WASD / arrows · Aim: mouse · Attack: click / Space · Pause: M / Esc</p>
+      <button id="start" type="button">START FIGHT</button>
+      <p><a href="index.html">Return to main menu</a></p>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const title = document.getElementById("title");
+      const message = document.getElementById("message");
+      const startButton = document.getElementById("start");
+      const weaponsNode = document.getElementById("weapons");
+      const healthBar = document.getElementById("health-bar");
+      const healthText = document.getElementById("health-text");
+      const waveText = document.getElementById("wave");
+      const scoreText = document.getElementById("score");
+      const bestText = document.getElementById("best");
+      const menuButton = document.getElementById("menu-button");
+      const weaponStats = {
+        sword: { reach: 92, damage: 34, cooldown: 340, width: .95 },
+        dagger: { reach: 65, damage: 19, cooldown: 190, width: .75 },
+        axe: { reach: 82, damage: 55, cooldown: 570, width: 1.1 },
+        spear: { reach: 128, damage: 27, cooldown: 430, width: .52 }
+      };
+      const keys = new Set();
+      const enemies = [];
+      const particles = [];
+      let selectedWeapon = "sword";
+      let running = false;
+      let paused = false;
+      let lastTime = 0;
+      let nextSpawn = 0;
+      let attackUntil = 0;
+      let attackReady = 0;
+      let score = 0;
+      let wave = 1;
+      let best = 0;
+      let player;
+      let pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+      try { best = Number(localStorage.getItem("hsPC2best")) || 0; } catch (e) {}
+      bestText.textContent = best;
+
+      function resize() {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(innerWidth * dpr);
+        canvas.height = Math.round(innerHeight * dpr);
+        canvas.style.width = innerWidth + "px";
+        canvas.style.height = innerHeight + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      addEventListener("resize", resize);
+      resize();
+
+      function startGame() {
+        player = { x: innerWidth / 2, y: innerHeight / 2, radius: 16, health: 100, maxHealth: 100, invulnerable: 0, facing: 0 };
+        enemies.length = 0;
+        particles.length = 0;
+        score = 0;
+        wave = 1;
+        nextSpawn = 0;
+        attackUntil = 0;
+        attackReady = 0;
+        running = true;
+        paused = false;
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+        requestAnimationFrame(frame);
+      }
+
+      function showMenu(isPaused) {
+        running = false;
+        paused = isPaused;
+        overlay.classList.remove("hidden");
+        title.textContent = isPaused ? "Paused" : "Sword Sandbox";
+        message.textContent = isPaused ? "Take a breath. Your arena is waiting." : "Choose your weapon, then survive increasingly dangerous waves.";
+        startButton.textContent = isPaused ? "RESUME" : "START FIGHT";
+        weaponsNode.style.display = isPaused ? "none" : "grid";
+      }
+
+      function spawnEnemy() {
+        const edge = Math.floor(Math.random() * 4);
+        const margin = 30;
+        const x = edge === 0 ? -margin : edge === 1 ? innerWidth + margin : Math.random() * innerWidth;
+        const y = edge === 2 ? -margin : edge === 3 ? innerHeight + margin : Math.random() * innerHeight;
+        const boss = wave % 5 === 0 && enemies.length === 0;
+        const brute = !boss && Math.random() < Math.min(.35, wave * .025);
+        const hp = boss ? 260 + wave * 12 : brute ? 95 + wave * 3 : 48 + wave * 2;
+        enemies.push({
+          x, y, radius: boss ? 27 : brute ? 20 : 14, hp, maxHp: hp,
+          speed: boss ? 43 : brute ? 48 : 58 + Math.min(34, wave * 2),
+          damage: boss ? 23 : brute ? 16 : 11,
+          attackCooldown: 0, boss, brute, flash: 0
+        });
+      }
+
+      function burst(x, y, color, count = 7) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 45 + Math.random() * 190;
+          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: .2 + Math.random() * .35, color });
+        }
+      }
+
+      function doAttack() {
+        if (!running || performance.now() < attackReady) return;
+        const now = performance.now();
+        const stats = weaponStats[selectedWeapon];
+        attackReady = now + stats.cooldown;
+        attackUntil = now + 155;
+        player.facing = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+        for (const enemy of enemies) {
+          const dx = enemy.x - player.x, dy = enemy.y - player.y;
+          const distance = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx);
+          const difference = Math.atan2(Math.sin(angle - player.facing), Math.cos(angle - player.facing));
+          if (distance <= stats.reach + enemy.radius && Math.abs(difference) <= stats.width) {
+            enemy.hp -= stats.damage;
+            enemy.flash = .12;
+            const knock = Math.max(0, stats.reach - distance + 35);
+            enemy.x += Math.cos(angle) * knock;
+            enemy.y += Math.sin(angle) * knock;
+            burst(enemy.x, enemy.y, enemy.boss ? "#ffb14b" : "#cf463c", 4);
+            if (enemy.hp <= 0) {
+              score += enemy.boss ? 500 : enemy.brute ? 100 : 50;
+              burst(enemy.x, enemy.y, enemy.boss ? "#ffd36a" : "#c44939", enemy.boss ? 24 : 12);
+              enemies.splice(enemies.indexOf(enemy), 1);
+            }
+          }
+        }
+      }
+
+      function update(dt, now) {
+        const speed = 235;
+        let mx = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+        let my = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0);
+        const length = Math.hypot(mx, my) || 1;
+        mx /= length; my /= length;
+        player.x = Math.max(player.radius, Math.min(innerWidth - player.radius, player.x + mx * speed * dt));
+        player.y = Math.max(player.radius, Math.min(innerHeight - player.radius, player.y + my * speed * dt));
+        if (!keys.size) player.facing = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+        player.invulnerable = Math.max(0, player.invulnerable - dt);
+        if (now >= nextSpawn) {
+          if (enemies.length < 4 + Math.min(8, wave)) spawnEnemy();
+          nextSpawn = now + Math.max(330, 1250 - wave * 55);
+        }
+        if (score >= wave * 300) wave++;
+        for (const enemy of enemies) {
+          const dx = player.x - enemy.x, dy = player.y - enemy.y;
+          const distance = Math.hypot(dx, dy) || 1;
+          if (distance > player.radius + enemy.radius + 4) {
+            enemy.x += dx / distance * enemy.speed * dt;
+            enemy.y += dy / distance * enemy.speed * dt;
+          } else {
+            enemy.attackCooldown -= dt;
+            if (enemy.attackCooldown <= 0 && player.invulnerable <= 0) {
+              player.health -= enemy.damage;
+              player.invulnerable = .55;
+              enemy.attackCooldown = 1.0;
+              burst(player.x, player.y, "#f05a4a", 8);
+            }
+          }
+          enemy.flash = Math.max(0, enemy.flash - dt);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        if (player.health <= 0) {
+          player.health = 0;
+          scoreText.textContent = score;
+          if (score > best) {
+            best = score;
+            try { localStorage.setItem("hsPC2best", String(best)); } catch (e) {}
+            bestText.textContent = best;
+          }
+          running = false;
+          title.textContent = "Defeated";
+          message.textContent = "You scored " + score + " and reached wave " + wave + ". Choose a weapon and try again.";
+          startButton.textContent = "FIGHT AGAIN";
+          weaponsNode.style.display = "grid";
+          overlay.classList.remove("hidden");
+        }
+        healthBar.style.width = Math.max(0, player.health / player.maxHealth * 100) + "%";
+        healthText.textContent = Math.ceil(player.health) + " / " + player.maxHealth;
+        waveText.textContent = wave;
+        scoreText.textContent = score;
+      }
+
+      function draw() {
+        ctx.fillStyle = "#17130e";
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        ctx.strokeStyle = "#322719";
+        ctx.lineWidth = 1;
+        const step = 54;
+        for (let x = 0; x < innerWidth; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, innerHeight); ctx.stroke();
+        }
+        for (let y = 0; y < innerHeight; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(innerWidth, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "#8a6a2255";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(20, 20, innerWidth - 40, innerHeight - 40);
+        for (const p of particles) {
+          ctx.globalAlpha = Math.min(1, p.life * 3);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+        for (const enemy of enemies) {
+          ctx.fillStyle = enemy.flash > 0 ? "#fff1d6" : enemy.boss ? "#8e2421" : enemy.brute ? "#79342a" : "#6f2927";
+          ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e9d9b0";
+          ctx.beginPath(); ctx.arc(enemy.x + enemy.radius * .25, enemy.y - enemy.radius * .15, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#23110e";
+          ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 9, enemy.radius * 2, 3);
+          ctx.fillStyle = enemy.boss ? "#df9a36" : "#bf4639";
+          ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 9, enemy.radius * 2 * Math.max(0, enemy.hp / enemy.maxHp), 3);
+        }
+        if (player) {
+          const now = performance.now();
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(player.facing);
+          if (now < attackUntil) {
+            const stats = weaponStats[selectedWeapon];
+            ctx.strokeStyle = "#fff0b0";
+            ctx.lineWidth = selectedWeapon === "axe" ? 8 : 5;
+            ctx.globalAlpha = .8;
+            ctx.beginPath();
+            ctx.arc(0, 0, stats.reach * .72, -stats.width, stats.width);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillStyle = player.invulnerable > 0 && Math.floor(now / 70) % 2 ? "#fff" : "#d8c99e";
+          ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#f4d276"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(selectedWeapon === "spear" ? 32 : 25, 0); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function frame(now) {
+        if (!running) return;
+        const dt = Math.min(.035, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt, now);
+        draw();
+        if (running) requestAnimationFrame(frame);
+      }
+
+      startButton.addEventListener("click", () => {
+        if (paused) {
+          paused = false;
+          running = true;
+          overlay.classList.add("hidden");
+          lastTime = performance.now();
+          requestAnimationFrame(frame);
+        } else startGame();
+      });
+      document.querySelectorAll(".weapon").forEach(button => button.addEventListener("click", () => {
+        selectedWeapon = button.dataset.weapon;
+        document.querySelectorAll(".weapon").forEach(item => item.classList.toggle("selected", item === button));
+      }));
+      menuButton.addEventListener("click", () => { if (running) showMenu(true); });
+      addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        keys.add(key);
+        if (key === " " && !event.repeat) doAttack();
+        if ((key === "m" || key === "escape") && running) showMenu(true);
+        else if ((key === "m" || key === "escape") && paused) startButton.click();
+      });
+      addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+      addEventListener("blur", () => keys.clear());
+      canvas.addEventListener("pointermove", event => { pointer = { x: event.clientX, y: event.clientY }; });
+      canvas.addEventListener("pointerdown", event => {
+        pointer = { x: event.clientX, y: event.clientY };
+        if (event.pointerType === "mouse") doAttack();
+      });
+      document.querySelectorAll("#touch-controls [data-key]").forEach(button => {
+        const key = button.dataset.key;
+        button.addEventListener("pointerdown", event => { event.preventDefault(); keys.add(key); button.setPointerCapture(event.pointerId); });
+        const release = () => keys.delete(key);
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+      });
+      document.getElementById("touch-attack").addEventListener("pointerdown", event => { event.preventDefault(); pointer = { x: player?.x + 100 || innerWidth / 2 + 100, y: player?.y || innerHeight / 2 }; doAttack(); });
+      draw();
+    })();
+  </script>
 </body>
 </html>

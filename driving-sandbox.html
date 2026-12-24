@@ -2,20 +2,336 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101815">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%2309100f%22/><path d=%22M32 6l13 14v27l-6 8H25l-6-8V20z%22 fill=%22%234d9fe2%22/><path d=%22M24 19h16v10H24z%22 fill=%22%23b8d5d1%22/></svg>">
   <title>Driving Sandbox</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #05070a; color: #dfefff; font-family: system-ui, sans-serif; }
-    main { text-align: center; }
-    h1 { font-size: clamp(3rem, 10vw, 6rem); margin: 0 0 1rem; }
-    a { color: #92bde8; }
+    :root { color-scheme: dark; --paper: #e5efdf; --dim: #aebcb0; --blue: #8fc9ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; overflow: hidden; background: #101815; color: var(--paper); font: 14px/1.4 system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 5px #000; }
+    .panel { position: absolute; top: 16px; left: 16px; min-width: 185px; padding: 11px 14px; border: 1px solid #a4bbc055; border-radius: 5px; background: #07100cce; }
+    .panel.right { left: auto; right: 16px; min-width: 150px; text-align: right; }
+    .label { color: var(--dim); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    .value { color: var(--blue); font-size: 20px; font-weight: 700; }
+    #menu-button { position: absolute; right: 16px; bottom: 16px; pointer-events: auto; }
+    button, a.button { border: 1px solid #9ab5b2; border-radius: 5px; background: #09110f; color: var(--paper); padding: 10px 16px; font: inherit; text-decoration: none; cursor: pointer; }
+    button:hover, a.button:hover { background: #234039; }
+    #overlay { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at center, #14241cdd, #040807ee); }
+    #overlay.hidden { display: none; }
+    .card { width: min(620px, 100%); padding: clamp(22px, 5vw, 44px); border: 1px solid #72958b; border-radius: 8px; background: #07100cf2; box-shadow: 0 0 50px #000; text-align: center; }
+    h1 { margin: 0; color: #d3edcf; font-size: clamp(2.5rem, 9vw, 5rem); line-height: 1; letter-spacing: .06em; }
+    h2 { color: var(--blue); letter-spacing: .12em; text-transform: uppercase; }
+    p { color: #c0cdc3; line-height: 1.6; }
+    .label { letter-spacing: .15em; }
+    #start { min-width: 190px; margin-top: 8px; background: #18372b; font-weight: 700; letter-spacing: .12em; }
+    #touch-controls { position: fixed; inset: auto 12px 12px; z-index: 2; display: none; justify-content: space-between; pointer-events: none; }
+    #touch-controls .cluster { display: flex; gap: 8px; pointer-events: auto; }
+    #touch-controls button { width: 58px; height: 58px; padding: 0; border-radius: 50%; touch-action: none; background: #07100cd9; }
+    #touch-controls .wide { width: 68px; height: 68px; align-self: center; }
+    a { color: var(--blue); }
+    @media (max-width: 620px) {
+      .panel { top: 9px; left: 9px; min-width: 150px; padding: 8px 10px; }
+      .panel.right { right: 9px; min-width: 120px; }
+      #menu-button { right: 10px; bottom: 94px; }
+      #touch-controls { display: flex; }
+      #touch-controls .cluster { flex-wrap: wrap; width: 132px; }
+      #touch-controls .cluster button { width: 52px; height: 52px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Driving Sandbox</h1>
-    <p>The city is ready for the next build.</p>
-    <a href="index.html">Return to menu</a>
-  </main>
+  <canvas id="game" aria-label="Top-down city driving game"></canvas>
+  <div id="hud" aria-live="polite">
+    <div class="panel"><div class="label">Speed</div><span class="value" id="speed">0</span> <span class="label">km/h</span><div class="label">WASD / arrows · Space: handbrake</div></div>
+    <div class="panel right"><div class="label">Checkpoints</div><span class="value" id="checkpoints">0</span><div class="label">Drift <span id="drift">0</span></div></div>
+    <button id="menu-button" class="button" type="button">Menu (M)</button>
+  </div>
+  <div id="touch-controls" aria-label="Touch driving controls">
+    <div class="cluster"><button data-key="a" aria-label="Steer left">◀</button><button data-key="d" aria-label="Steer right">▶</button></div>
+    <div class="cluster"><button data-key="s" aria-label="Brake">▼</button><button data-key="w" class="wide" aria-label="Accelerate">▲</button></div>
+  </div>
+  <div id="overlay">
+    <main class="card">
+      <p class="label">Free roam · city traffic · drifting</p>
+      <h1 id="title">Driving Sandbox</h1>
+      <p id="message">Cruise through the city, dodge traffic, and collect glowing checkpoint rings.</p>
+      <p class="label">Accelerate / brake: W / S · Steer: A / D · Handbrake: Space · Pause: M / Esc</p>
+      <button id="start" type="button">START DRIVING</button>
+      <p><a href="index.html">Return to main menu</a></p>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const title = document.getElementById("title");
+      const message = document.getElementById("message");
+      const startButton = document.getElementById("start");
+      const speedText = document.getElementById("speed");
+      const checkpointText = document.getElementById("checkpoints");
+      const driftText = document.getElementById("drift");
+      const keys = new Set();
+      const traffic = [];
+      const citySize = 360;
+      const roadWidth = 94;
+      let running = false;
+      let paused = false;
+      let lastTime = 0;
+      let car = { x: 0, y: 0, angle: 0, speed: 0, drift: 0 };
+      let checkpoint = { x: 0, y: -500 };
+      let checkpoints = 0;
+      let driftScore = 0;
+      let driftChain = 0;
+
+      function resize() {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(innerWidth * dpr);
+        canvas.height = Math.round(innerHeight * dpr);
+        canvas.style.width = innerWidth + "px";
+        canvas.style.height = innerHeight + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      addEventListener("resize", resize);
+      resize();
+
+      function startGame() {
+        car = { x: 0, y: 0, angle: 0, speed: 0, drift: 0 };
+        traffic.length = 0;
+        checkpoints = 0;
+        driftScore = 0;
+        driftChain = 0;
+        spawnTraffic();
+        placeCheckpoint();
+        running = true;
+        paused = false;
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+        requestAnimationFrame(frame);
+      }
+
+      function showMenu(isPaused) {
+        running = false;
+        paused = isPaused;
+        overlay.classList.remove("hidden");
+        title.textContent = isPaused ? "Paused" : "Driving Sandbox";
+        message.textContent = isPaused
+          ? "Take a break. Your car and city are waiting."
+          : "Cruise through the city, dodge traffic, and collect glowing checkpoint rings.";
+        startButton.textContent = isPaused ? "RESUME DRIVING" : "START DRIVING";
+      }
+
+      function placeCheckpoint() {
+        const distance = 430 + Math.random() * 220;
+        const angle = car.angle + (Math.random() - .5) * 2.4;
+        checkpoint = {
+          x: car.x + Math.sin(angle) * distance,
+          y: car.y - Math.cos(angle) * distance
+        };
+      }
+
+      function spawnTraffic() {
+        const palette = ["#e6c96b", "#d77c5e", "#78a9ce", "#b8b7aa", "#8db778"];
+        for (let i = 0; i < 15; i++) {
+          const axis = Math.random() < .5 ? "x" : "y";
+          const direction = Math.random() < .5 ? -1 : 1;
+          const lane = Math.random() < .5 ? -18 : 18;
+          const base = (Math.floor(Math.random() * 9) - 4) * citySize;
+          traffic.push({
+            x: axis === "x" ? car.x + base : Math.round((car.x + (Math.random() - .5) * 2200) / citySize) * citySize + roadWidth / 2 + lane,
+            y: axis === "y" ? car.y + base : Math.round((car.y + (Math.random() - .5) * 2200) / citySize) * citySize + roadWidth / 2 + lane,
+            axis, direction, lane, speed: 62 + Math.random() * 55,
+            color: palette[i % palette.length], angle: 0
+          });
+          const vehicle = traffic[traffic.length - 1];
+          vehicle.angle = axis === "x" ? (direction > 0 ? Math.PI / 2 : -Math.PI / 2) : (direction > 0 ? Math.PI : 0);
+        }
+      }
+
+      function update(dt) {
+        const forward = Math.sin(car.angle);
+        const forwardY = -Math.cos(car.angle);
+        const throttle = keys.has("w") || keys.has("arrowup");
+        const brake = keys.has("s") || keys.has("arrowdown");
+        const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+        const handbrake = keys.has(" ");
+        if (throttle) car.speed += 390 * dt;
+        else if (brake) car.speed -= 610 * dt;
+        else car.speed *= Math.pow(.985, dt * 60);
+        car.speed = Math.max(-140, Math.min(470, car.speed));
+
+        const speedRatio = Math.min(1, Math.abs(car.speed) / 90);
+        car.angle += steer * (0.3 + speedRatio * .95) * Math.sign(car.speed || 1) * dt;
+        const grip = handbrake ? .965 : .84;
+        car.drift = car.drift * Math.pow(grip, dt * 60) + steer * speedRatio * (handbrake ? .75 : .18);
+        const slipAngle = car.angle + car.drift * .24;
+        car.x += Math.sin(slipAngle) * car.speed * dt;
+        car.y -= Math.cos(slipAngle) * car.speed * dt;
+        if (handbrake && Math.abs(car.speed) > 115 && Math.abs(steer) > 0) {
+          driftChain += Math.round(Math.abs(car.speed) * Math.abs(car.drift) * dt * .12);
+        } else if (driftChain > 0) {
+          driftScore += driftChain;
+          driftChain = 0;
+        }
+
+        for (const vehicle of traffic) {
+          if (vehicle.axis === "x") vehicle.x += vehicle.direction * vehicle.speed * dt;
+          else vehicle.y += vehicle.direction * vehicle.speed * dt;
+          const dx = vehicle.x - car.x;
+          const dy = vehicle.y - car.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 36) {
+            car.speed *= .88;
+            vehicle.x += dx / (distance || 1) * 8;
+            vehicle.y += dy / (distance || 1) * 8;
+          }
+          if (Math.abs(dx) > 2100 || Math.abs(dy) > 2100) {
+            vehicle.x = car.x + (Math.random() - .5) * 1800;
+            vehicle.y = car.y + (Math.random() - .5) * 1800;
+            vehicle.axis = Math.random() < .5 ? "x" : "y";
+            vehicle.direction = Math.random() < .5 ? -1 : 1;
+            vehicle.lane = Math.random() < .5 ? -18 : 18;
+          }
+        }
+        if (Math.hypot(checkpoint.x - car.x, checkpoint.y - car.y) < 40) {
+          checkpoints++;
+          placeCheckpoint();
+        }
+        speedText.textContent = Math.round(Math.abs(car.speed) * .36);
+        checkpointText.textContent = checkpoints;
+        driftText.textContent = driftScore + (driftChain ? " +" + driftChain : "");
+      }
+
+      function drawCity() {
+        ctx.fillStyle = "#203b2b";
+        ctx.fillRect(-5000, -5000, 10000, 10000);
+        const extent = Math.max(innerWidth, innerHeight) * 1.1 + 600;
+        const x0 = Math.floor((car.x - extent) / citySize) * citySize;
+        const x1 = car.x + extent;
+        const y0 = Math.floor((car.y - extent) / citySize) * citySize;
+        const y1 = car.y + extent;
+        for (let x = x0; x < x1; x += citySize) {
+          for (let y = y0; y < y1; y += citySize) {
+            const seed = Math.abs(Math.floor(x / citySize) * 31 + Math.floor(y / citySize) * 17);
+            ctx.fillStyle = seed % 3 === 0 ? "#405044" : seed % 3 === 1 ? "#495248" : "#3d4a42";
+            ctx.fillRect(x + roadWidth, y + roadWidth, citySize - roadWidth, citySize - roadWidth);
+            ctx.fillStyle = "#343a38";
+            ctx.fillRect(x, y, roadWidth, citySize);
+            ctx.fillRect(x, y, citySize, roadWidth);
+            ctx.fillStyle = "#656b62";
+            ctx.fillRect(x + roadWidth - 7, y + roadWidth, 7, citySize - roadWidth);
+            ctx.fillRect(x + roadWidth, y + roadWidth - 7, citySize - roadWidth, 7);
+            ctx.fillStyle = "#414443";
+            ctx.fillRect(x + 8, y + roadWidth + 12, roadWidth - 16, citySize - roadWidth - 24);
+            ctx.fillRect(x + roadWidth + 12, y + 8, citySize - roadWidth - 24, roadWidth - 16);
+            ctx.fillStyle = "#c3b892";
+            for (let dash = 12; dash < citySize; dash += 38) {
+              ctx.fillRect(x + roadWidth / 2 - 1, y + dash, 2, 17);
+              ctx.fillRect(x + dash, y + roadWidth / 2 - 1, 17, 2);
+            }
+            ctx.fillStyle = "#566055";
+            ctx.fillRect(x + roadWidth + 24, y + roadWidth + 24, 95, 70);
+            ctx.fillStyle = "#596257";
+            ctx.fillRect(x + roadWidth + 140, y + roadWidth + 115, 92, 82);
+            ctx.fillStyle = "#64705f";
+            ctx.fillRect(x + roadWidth + 28, y + roadWidth + 146, 72, 68);
+            ctx.fillStyle = "#283c2b";
+            for (const [tx, ty] of [[x + 128, y + 146], [x + 215, y + 263], [x + 267, y + 120]]) {
+              ctx.beginPath(); ctx.arc(tx, ty, 10, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+      }
+
+      function drawCar(x, y, angle, color, isPlayer = false) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        if (isPlayer) {
+          ctx.fillStyle = "#0008";
+          ctx.beginPath(); ctx.ellipse(2, 3, 15, 24, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -22); ctx.lineTo(12, -13); ctx.lineTo(13, 15); ctx.lineTo(8, 21);
+        ctx.lineTo(-8, 21); ctx.lineTo(-13, 15); ctx.lineTo(-12, -13); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#b8d5d1";
+        ctx.fillRect(-8, -10, 16, 8);
+        ctx.fillStyle = "#e9d88c";
+        ctx.fillRect(-9, -19, 4, 3); ctx.fillRect(5, -19, 4, 3);
+        ctx.fillStyle = "#a8473d";
+        ctx.fillRect(-9, 16, 4, 3); ctx.fillRect(5, 16, 4, 3);
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.fillStyle = "#203b2b";
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        ctx.save();
+        ctx.translate(innerWidth / 2, innerHeight / 2);
+        ctx.rotate(-car.angle);
+        ctx.translate(-car.x, -car.y);
+        drawCity();
+        ctx.beginPath();
+        ctx.strokeStyle = "#6bf3d4";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([10, 9]);
+        ctx.arc(checkpoint.x, checkpoint.y, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#6bf3d455";
+        ctx.beginPath(); ctx.arc(checkpoint.x, checkpoint.y, 17, 0, Math.PI * 2); ctx.fill();
+        for (const vehicle of traffic) drawCar(vehicle.x, vehicle.y, vehicle.angle, vehicle.color);
+        drawCar(car.x, car.y, car.angle, "#4d9fe2", true);
+        ctx.restore();
+        if (Math.abs(car.drift) > .35 && Math.abs(car.speed) > 90) {
+          ctx.fillStyle = "#c8eddb";
+          ctx.font = "700 16px system-ui";
+          ctx.textAlign = "center";
+          ctx.fillText("DRIFT", innerWidth / 2 + 56, innerHeight / 2 + 34);
+        }
+      }
+
+      function frame(now) {
+        if (!running) return;
+        const dt = Math.min(.04, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        if (running) requestAnimationFrame(frame);
+      }
+
+      startButton.addEventListener("click", () => {
+        if (paused) {
+          paused = false;
+          running = true;
+          overlay.classList.add("hidden");
+          lastTime = performance.now();
+          requestAnimationFrame(frame);
+        } else startGame();
+      });
+      document.getElementById("menu-button").addEventListener("click", () => { if (running) showMenu(true); });
+      addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        keys.add(key);
+        if ((key === "m" || key === "escape") && running) showMenu(true);
+        else if ((key === "m" || key === "escape") && paused) startButton.click();
+      });
+      addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+      addEventListener("blur", () => keys.clear());
+      document.querySelectorAll("#touch-controls [data-key]").forEach(button => {
+        const key = button.dataset.key;
+        button.addEventListener("pointerdown", event => { event.preventDefault(); keys.add(key); button.setPointerCapture(event.pointerId); });
+        const release = () => keys.delete(key);
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+      });
+      draw();
+    })();
+  </script>
 </body>
 </html>
